@@ -1,0 +1,10 @@
+# CPU-only torch: install from https://download.pytorch.org/whl/cpu
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+transformers
+timm
+einops
+pillow
+opencv-python-headless
+huggingface_hub

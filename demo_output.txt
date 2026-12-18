@@ -1,0 +1,119 @@
+== loading perception (Florence-2-base, CPU) ==
+
+== frame 1: 01_livingroom.jpg ==
+detections: [('cabinetry',), ('chair',), ('chair',), ('clock',), ('kitchen & dining room table',), ('kitchen & dining room table',), ('lamp',), ('person',), ('picnic basket',), ('radiator',), ('television',), ('television',), ('vase',), ('vase',), ('vase',), ('vase',), ('vase',), ('vase',), ('vase',), ('vent',), ('wine glass',)]
+[emit] 画面中cabinetry的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中kitchen&diningroomtable的数量=2个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中lamp的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中picnicbasket的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中radiator的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中television的数量=2个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中vent的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中人物的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中时钟的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中椅子的数量=2个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中花瓶的数量=7个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中酒杯的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[ask ] cabinetry的数量是多少？
+       -> [answered] cabinetry为1个（绑定第1轮输入）
+[ask ] kitchen&diningroomtable的数量是多少？
+       -> [answered] kitchen&diningroomtable为2个（绑定第2轮输入）
+[ask ] lamp的数量是多少？
+       -> [answered] lamp为1个（绑定第3轮输入）
+[ask ] picnicbasket的数量是多少？
+       -> [answered] picnicbasket为1个（绑定第4轮输入）
+[ask ] radiator的数量是多少？
+       -> [answered] radiator为1个（绑定第5轮输入）
+[ask ] television的数量是多少？
+       -> [answered] television为2个（绑定第6轮输入）
+[ask ] vent的数量是多少？
+       -> [answered] vent为1个（绑定第7轮输入）
+[ask ] 人物的数量是多少？
+       -> [answered] 人物为1个（绑定第8轮输入）
+[ask ] 时钟的数量是多少？
+       -> [answered] 时钟为1个（绑定第9轮输入）
+[ask ] 椅子的数量是多少？
+       -> [answered] 椅子为2个（绑定第10轮输入）
+[ask ] 花瓶的数量是多少？
+       -> [answered] 花瓶为7个（绑定第11轮输入）
+[ask ] 酒杯的数量是多少？
+       -> [answered] 酒杯为1个（绑定第12轮输入）
+
+== frame 2: 02_bedroom.jpg ==
+detections: [('bed',), ('book',), ('book',), ('book',), ('book',), ('book',), ('book',), ('book',), ('book',), ('bookcase',), ('chair',), ('drawer',), ('drawer',), ('drawer',), ('house',), ('houseplant',), ('houseplant',), ('mirror',), ('picnic basket',), ('picnic basket',), ('picnic basket',), ('window',)]
+[emit] 画面中bookcase的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中drawer的数量=3个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中house的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中mirror的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中picnicbasket的数量=3个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中window的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中书本的数量=8个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中床铺的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中椅子的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中盆栽的数量=2个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[ask ] bookcase的数量是多少？
+       -> [answered] bookcase为1个（绑定第25轮输入）
+[ask ] drawer的数量是多少？
+       -> [answered] drawer为3个（绑定第26轮输入）
+[ask ] house的数量是多少？
+       -> [answered] house为1个（绑定第27轮输入）
+[ask ] mirror的数量是多少？
+       -> [answered] mirror为1个（绑定第28轮输入）
+[ask ] picnicbasket的数量是多少？
+       -> [answered] picnicbasket为3个（绑定第29轮输入）
+[ask ] window的数量是多少？
+       -> [answered] window为1个（绑定第30轮输入）
+[ask ] 书本的数量是多少？
+       -> [answered] 书本为8个（绑定第31轮输入）
+[ask ] 床铺的数量是多少？
+       -> [answered] 床铺为1个（绑定第32轮输入）
+[ask ] 椅子的数量是多少？
+       -> [answered] 椅子为1个（绑定第33轮输入）
+[ask ] 盆栽的数量是多少？
+       -> [answered] 盆栽为2个（绑定第34轮输入）
+
+== frame 3: 03_cats.jpg ==
+detections: [('cat',), ('cat',), ('remote control',), ('remote control',)]
+[emit] 画面中猫咪的数量=2个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中遥控器的数量=2个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[ask ] 猫咪的数量是多少？
+       -> [answered] 猫咪为2个（绑定第45轮输入）
+[ask ] 遥控器的数量是多少？
+       -> [answered] 遥控器为2个（绑定第46轮输入）
+
+== frame 4: 04_shepherds.jpg ==
+detections: [('goat',), ('person',), ('person',), ('person',)]
+[emit] 画面中人物的数量=3个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[emit] 画面中山羊的数量=1个。
+       -> [not_applicable] 输入中的数量关系不足以唯一绑定可计算的语义角色或必要量值，拒答
+[ask ] 人物的数量是多少？
+       -> [answered] 人物为3个（绑定第49轮输入）
+[ask ] 山羊的数量是多少？
+       -> [answered] 山羊为1个（绑定第50轮输入）
+
+== demo complete ==
