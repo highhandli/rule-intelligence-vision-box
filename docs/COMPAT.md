@@ -26,3 +26,17 @@
 ## 本地补丁登记
 
 （当前为空）
+
+## 上游对应关系验证（2026-12-19）
+
+与上游仓库 `highhandli/rule-intelligence` 基准提交
+`debd07616ce20d37629a96641b388b72a235b4a1`（2026-12-18）的
+`implementations/devin_r7/src/ruleintel` 对比：
+
+- 44 个 .py 文件，文件集完全一致
+- 其中 41 个文件逐字节相同；3 个文件（`hypothesis_induction.py` /
+  `premise_gate.py` / `premise_truth.py`）仅行尾符不同——上游为 CRLF，
+  本仓库已归一化为 LF（`.gitattributes` 强制），剥离 `\r` 后逐字节相同
+- 结论：**引擎内容与上游 debd076 等价，零本地补丁**。
+  manifest 哈希差异全部由行尾符归一化造成，审计时以剥离 `\r` 后的内容为准
+
