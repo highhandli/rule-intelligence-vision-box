@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 def extract_frames(video_path: str, out_dir: str, interval_sec: float = 30.0,
-                   width: int = 640) -> int:
+                   width: int = 960) -> int:
     import cv2
 
     out = Path(out_dir)
@@ -54,7 +54,7 @@ def main() -> int:
     ap.add_argument("--interval", type=float, default=30.0,
                     help="seconds between sampled frames (align with inference latency)")
     ap.add_argument("--out", default="demo/vidframes")
-    ap.add_argument("--width", type=int, default=640)
+    ap.add_argument("--width", type=int, default=960)
     args = ap.parse_args()
     n = extract_frames(args.video, args.out, args.interval, args.width)
     print(f"extracted {n} frames to {args.out}")

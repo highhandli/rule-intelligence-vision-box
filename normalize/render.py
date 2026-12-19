@@ -23,6 +23,17 @@ LABEL_ZH = {
     # demo/_entity_probe.py): "猫" fails, "猫咪" binds. This is a lexical
     # boundary of the engine — the normalize layer owns the workaround.
     "person": "人物",
+    # person-class aggregation: Florence-2 often emits gendered/aged person
+    # labels instead of "person". For counting people they must collapse into
+    # one entity. Overlap risk (same body under two labels) is accepted in v1;
+    # dedup is normalize-layer backlog (see docs/PERCEPTION_FIELD_TEST.md).
+    "man": "人物",
+    "woman": "人物",
+    "child": "人物",
+    "boy": "人物",
+    "girl": "人物",
+    "baby": "人物",
+    "people": "人物",
     "cat": "猫咪",
     "dog": "小狗",
     "bird": "小鸟",
