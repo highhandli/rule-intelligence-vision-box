@@ -25,7 +25,17 @@
 
 ## 本地补丁登记
 
-（当前为空）
+### PATCH-001：计数记忆"回访失效值"修复（2026-12-20）
+
+- **文件**：`engine/ruleintel/conversation_memory.py`——`observe()` 的
+  exact-restatement 去重检查增加 `fact.active` 过滤（一行）
+- **缺陷**：计数回到历史失效值时，重述去重匹配到已 supersede 的旧 fact，
+  跳过新 fact 创建；活跃 fact 停留在中间值，回忆回答滞后一拍。
+  视频流实测发现（斑马线人数 14→13→**14** 回访场景），最小复现确认
+- **上游化**：同一修复已提交上游 `highhandli/rule-intelligence`
+  （devin_r7，commit `56ff8bd`，含三项回归测试，全量 327/327 通过）；
+  上游发布同步后本补丁登记可退役，恢复零补丁状态
+- **下游回归探针**：`demo/_count_revisit_probe.py`（五项断言）
 
 ## 上游对应关系验证（2026-12-19）
 

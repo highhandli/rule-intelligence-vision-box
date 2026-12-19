@@ -259,7 +259,7 @@ class ConversationQuantityMemory:
             duplicate = next(
                 (
                     fact for _position, fact in entity_rows
-                    if fact.value == mention.value and fact.unit == mention.unit and self.measure_update_compatible(fact.measure_key, mention_measure_key)
+                    if fact.active and fact.value == mention.value and fact.unit == mention.unit and self.measure_update_compatible(fact.measure_key, mention_measure_key)
                 ),
                 None,
             )
