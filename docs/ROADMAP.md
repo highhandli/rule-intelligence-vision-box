@@ -1,0 +1,104 @@
+# Vision Line Roadmap: Meter Reading, Scene OCR, Object Finding
+
+Status: meter pipeline v1 validated on the field sample (2026-12). Voice
+integration (`rule-intelligence-offline-voice-box`) is a future port --
+the owner is iterating that box separately; the interface contract below
+is what it will plug into.
+
+## 1. Meter reading -- VALIDATED v1
+
+`perception/meter_reading.py` reads utility-meter digit counters.
+
+Field evidence that shaped the design (08_water.jpg, 4000x3000):
+
+- Whole-image OCR fails at EVERY rotation, always confidently wrong
+  (dial tick numbers, serial fragments -- never the counter). The model
+  offers no uncertainty signal: silent wrong answers, the exact fabricated
+  -fact hazard the engine's zero-emission discipline exists to block.
+- Region crop + 3x upscale + OCR reads the counter correctly.
+- v1 validated result: **24.9 m3**, orientation auto-detected (270),
+  meter serial number correctly rejected by the parse gates.
+
+Architecture:
+
+```
+strip_box (per-installation calibration, original frame)
+  -> crop -> 4-rotation sweep on the strip -> 3x upscale -> <OCR>
+  -> structural confidence gates
+       unit marker present (m3)
+       counter parse anchored at the unit marker (serial rejection)
+       digit-count structure sane
+  -> EMIT reading  |  REFUSE with per-rotation gate diagnostics
+```
+
+Key contracts:
+
+- **Confidence is a pipeline artifact, not a model output.** Gates are
+  structural; there is no probabilistic self-report anywhere.
+- **Refusal is a first-class result.** A wrong reading committed to
+  session memory is a fabricated fact; refusing is the correct behavior
+  under uncertainty. `MeterReading.refused` + `refusal_reason` +
+  per-rotation gate diagnostics.
+- **Per-installation calibration is explicit v1 scope.** Meter position
+  and rotation are constant for a given installation; automatic meter
+  detection and strip localization are later work items.
+
+When readings are committed to engine session memory, consumption
+queries ("how much more than last month?") are plain change queries over
+the engine's lineage semantics -- no vision-specific logic required.
+
+## 2. Scene text OCR -- shared regional layer
+
+The validated meter pipeline IS the prototype of the general regional
+pipeline. Shared infrastructure to extract when the second use case
+lands:
+
+```
+region acquisition (detection / hint / calibration)
+  -> orientation handling -> upscale -> OCR
+  -> structural gates -> emit | refuse
+```
+
+Scene text differs from meter counters in what the output MEANS: text
+content is evidence/propositions (signs, labels, packaging), not numeric
+facts. It should enter the engine as referenced evidence, not as
+quantity commitments. Do not reuse the meter parse gates; do reuse
+crop/rotate/upscale/refuse.
+
+## 3. Object finding -- highest engine content, schema decided NOW
+
+Object finding is where the engine stops being a discipline layer and
+becomes the capability itself:
+
+```
+"the keys are on the table"     (perception proposition, turn 5)
+"the keys are in the living room" (location update, turn 12, supersedes)
+"where are my keys?"  -> living room, bound to turn 12 -- not turn 5
+```
+
+Latest-wins, ellipsis binding, lineage loyalty -- all already built and
+season-tested in the engine. No generic VLM demo can answer this.
+
+Schema requirement that MUST be baked into perception propositions from
+the start: **entity + measure + location**, never bare values. Location
+is a first-class measure-like attribute so that updates supersede
+correctly through the existing lineage machinery.
+
+Pipeline sketch: open-vocabulary detection -> location description
+propositions -> session memory -> temporal/ellipsis queries.
+
+## 4. Voice integration -- FUTURE PORT, interface frozen now
+
+`rule-intelligence-offline-voice-box` (owner iterating separately) plugs
+in at the TEXT layer only: ASR -> text -> engine session -> TTS. It
+needs no vision awareness. The voice-for-object-finding loop is exactly
+the text interface the engine already exposes; nothing in this repo
+blocks or special-cases it.
+
+## Cross-cutting: confidence gating doctrine
+
+Florence-2 has no intrinsic uncertainty output. Any perception feature
+that wires model output into engine facts MUST implement pipeline-level
+gates and zero-emission refusal. This is not negotiable per-feature; it
+is the vision line's constitution, inherited from the engine's
+fabrication discipline and confirmed by the meter field test.
