@@ -87,6 +87,26 @@ correctly through the existing lineage machinery.
 Pipeline sketch: open-vocabulary detection -> location description
 propositions -> session memory -> temporal/ellipsis queries.
 
+### Presence verification is a different semantics than object finding
+
+"Is there a cup on the desk?" is NOT the same question type as "where
+are my keys?":
+
+- object finding is a temporal lineage query -- latest location binding
+- presence verification is a current-state question whose honest answer
+  depends on observation freshness: a cup seen two hours ago is not
+  evidence the cup is there now. Absence of updates is not evidence of
+  persistence -- the world moves on its own
+
+Honest presence answers must therefore carry the evidence turn, not just
+yes/no: "yes -- seen at turn 12" is a truthful answer; bare "yes" is a
+fabrication risk. Where freshness matters, the correct resolution is a
+fresh perception pass (look now) rather than memory recall; whether the
+answer came from memory or fresh perception must be explicit in the
+response. This distinction is the voice-box era's first new semantic
+requirement on the engine side, and it inherits the season's
+fabrication discipline directly.
+
 ## 4. Voice integration -- FUTURE PORT, interface frozen now
 
 `rule-intelligence-offline-voice-box` (owner iterating separately) plugs
