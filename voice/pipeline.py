@@ -54,6 +54,11 @@ def main():
             chunk = os.read(fd, 2048)
             if not chunk:
                 break
+            try:
+                with open('/tmp/pipe.dbg', 'ab') as _f:
+                    _f.write(b'CHUNK %r\n' % chunk[:150])
+            except Exception:
+                pass
             buf += chunk
             if not boot_done:
                 if b'Please speak' in buf:
@@ -76,6 +81,11 @@ def main():
                     cur = ''
                 cur = text
                 last_update = now
+                try:
+                    with open('/tmp/pipe.dbg', 'a', encoding='utf-8') as _f:
+                        _f.write('PARTIAL %r\n' % cur)
+                except Exception:
+                    pass
         if cur and (now - last_update) > IDLE_FINAL_S:
             emit_final(cur)
             cur = ''

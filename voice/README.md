@@ -1,42 +1,84 @@
 # voice/ — vision-box 语音线（移植自 voice-box）
 
-## 来源与改动
+状态：**端到端已在 Pi 5 实战验证**（2026-12-21）。语音→识别→引擎→规则执行→
+状态查询全链路闭合，含两轮架构修正后的最终形态。
 
-移植自 `rule-intelligence-offline-voice-box`（Allwinner T113，`embedded/t113/`），
-继承其已实战验证的两件事：**VAD 能量分段参数**与**文本接口即插即用架构**。
-核心替换一件：ASR 后端从 sherpa-ncnn conv-emformer int8 换为
-**sherpa-onnx streaming zipformer-zh-14M**——手机端实测准确度更高的模型，
-Pi 5（4×A76）跑 fp32 14M 实时余量充足，不需要 ncnn int8 的精度牺牲。
+## 最终架构（pipeline_vad.py）
 
-| 层 | voice-box 原版 | 本移植 |
-|---|---|---|
-| 采集 | arecord + VAD 分段 | 同（audioop→numpy，3.13 兼容） |
-| ASR | sherpa-ncnn conv-emformer int8，文件级 subprocess | sherpa-onnx zipformer-14M，**流式 Python API** |
-| 输出 | jsonl + hook 脚本 | jsonl（冒烟）/ 直连 engine 会话（--engine） |
-| 引擎 | home_voice_rules（T113 家居） | vision-box ruleintel 文本会话 |
+```
+arecord (plughw USB mic)
+  → VadSegmenter          自有能量 VAD，T113 实战参数：3 帧开段 / 7 帧(0.7s)闭段
+                          噪声地板启动时自动标定，threshold = floor*2.5 ∈ [300,1500]
+  → SherpaStreaming       ctypes 直驱 libsherpa-onnx-c-api.so，常驻识别器，
+                          每段独立新流 + 尾部静音 padding + InputFinished 冲刷
+  → 文本 → home_voice_rules 引擎（T113 实战引擎原样移植）
+  → 设备动作 / 状态查询 JSON
+```
 
-流式替换文件级的理由：T113 上文件级 subprocess 是算力所迫的妥协，
-Pi 5 上流式识别可以边分段边解码，段尾闭合时结果几乎即刻可得——
-延迟结构从"段长+识别耗时"变成"段长+尾部解码"。
+模型：**sherpa-onnx streaming zipformer bilingual zh-en**（int8 encoder，
+手机端 assets 原物）。enable_endpoint=0——端点检测权完全收归自有 VAD。
+
+## 为什么不是 sherpa-onnx-alsa 一把梭（第一轮架构的尸检报告）
+
+初版用官方 `sherpa-onnx-alsa` 二进制子进程，三处死因：
+
+1. **端点检测在真实声学环境下永不闭合**——两句命令合并成一条无限续长的
+   部分结果流，第二句永远丢失。根因：切分权外包给了对噪声地板失明的内部 VAD。
+2. **尾帧不冲刷**——轻声音节（"了吗"）在流式尾部被碾压丢失，
+   "客厅灯打开了吗"识成"客厅能打开"。
+3. **无端点换行**——输出是 `\x1b[2K\r\r0:` 覆盖链，行式读取必然卡死。
+
+修复的核心判断：**"什么时候算说完"是系统级语义决策，不能外包给
+通用组件的默认参数**。VAD 持切分权、识别器只管段内转写后，三个病全消：
+两句干净分离（各 3.2s），"了吗"完整解码，状态查询闭环。
+
+## ctypes ABI 纪律（血泪）
+
+- 结构体布局逐字节抄 c-api.h，**不得臆造字段**——FeatureConfig 实仅
+  2 个 int32（sample_rate/feature_dim），凭"合理想象"补字段直接段错误。
+- 符号名随版本漂移：v2.x 是 `SherpaOnnxOnlineStreamAcceptWaveform`
+  （不是 SherpaOnnxAcceptWaveform）；`GetOnlineStreamResult` 返回结构体
+  指针，简易路径用 `GetOnlineStreamResultAsJson` + 对应 destroy。
+  以 `nm -D` 查库 + 头文件为准，不凭记忆写绑定。
+
+## 唤醒词归属：文本层兼容，非声学层死磕（voice-box 遗产验证）
+
+"小律"在声学层持续漂移（丽/绿同音族），热词 score 2.0~4.0 只能扳韵母、
+压不住同音字选择。**但这不是阻塞项**：引擎的 19 条误识别别名表在文本层
+将变体正规化，`canonical: false` 如实标注。实战证据：识别出"小绿小绿
+打开风扇"，引擎照常执行 `home.living_room_fan.turn_on.v1`。
+KWS 专用声学通道（sherpa-onnx-keyword-spotter 已在 Pi 就位）留作可选增强，
+不是链路依赖。
+
+## 实战验证记录（2026-12-21，Pi 5 @ 192.168.0.4）
+
+```
+"小律小律，打开客厅灯"   → 段1 "打开客厅灯"   turn_on  living_room_light
+"小律小律，客厅灯打开了吗" → 段2 "客厅灯打开了吗" query_power → power_on=True
+                          应答："客厅灯现在是开着的"
+```
+
+状态记忆读写路径互证：turn_on 报 already_in_state（此前已开），
+查询如实回报 power_on=True——引擎状态不是装的。
 
 ## 部署（Pi 5）
 
 ```sh
-sh voice/scripts/setup_pi.sh    # 装 sherpa-onnx + 下载模型（模型权重不在本仓库，许可边界见 LICENSING.md）
-python3 -m voice.service        # 冒烟：识别文本 JSONL 输出
-python3 -m voice.service --engine   # 接入引擎会话，打印引擎应答
+# 运行时：sherpa-onnx v2.0.4 aarch64 静态二进制（pip 无 cp313 wheel）
+# 置于 ~/sherpa-onnx/{bin,lib}，模型置于 ~/models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
+bash ~/start_voice.sh    # 清僵尸进程 + 启动 pipeline_vad（venv/bin/python）
 ```
 
-usb 麦非默认设备时加 `--device plughw:1,0`（`arecord -l` 查卡号）。
-VAD 能量门限默认 500，环境嘈杂用 `--threshold` 调。
+已知坑（都踩过）：`shell=True` 杀父不杀子，僵尸 sherpa-onnx-alsa 占麦
+导致后续全部 Device busy——必须 pkill 清洗后再启动；服务存活性验证
+先于行为验证（一次 SyntaxError 导致三轮空输出误诊）。
 
-## 诚实边界
+## 开口项
 
-- 文本接口是插拔点：voice 层不知道视觉存在，视觉命题经由引擎会话
-  与语音查询自然会合——"桌面上有没有杯子"的语义问题（观察衰减）
-  不属于本层，属 r36 候选议题
-- TTS 尚未接入，service.py 里留了 hook 点（`rec["answer"]`）
-- zipformer-zh-14M 是通用中文模型；家居命令词场景如需 hotword 强化，
-  sherpa-onnx 支持 hotwords 文件参数，后续按需加
-- 回声消除未移植（T113 的 playback_muted 逻辑依赖其播放链路），
-  等 TTS 落地时一并设计
+- 唤醒词在声学层整段丢失时，裸命令也会执行——门禁语义（"没说小律不许动"）
+  是否需要，待产品决策
+- 设备 action 目前是模拟 hook（state_verification.hook_mode=simulated），
+  接 GPIO/继电器才算真开灯
+- 回声消除/TTS 未接入
+- 观察命题进会话后，"桌面上有没有杯子"的 freshness 语义——r36 候选议题，
+  见 docs/ROADMAP.md 第 3 节

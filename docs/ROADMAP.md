@@ -1,9 +1,8 @@
 # Vision Line Roadmap: Meter Reading, Scene OCR, Object Finding
 
-Status: meter pipeline v1 validated on the field sample (2026-12). Voice
-integration (`rule-intelligence-offline-voice-box`) is a future port --
-the owner is iterating that box separately; the interface contract below
-is what it will plug into.
+Status: meter pipeline v1 validated on the field sample (2026-12).
+Voice line (2026-12-21) PORTED and live-verified end-to-end on Pi 5 --
+see section 4.
 
 ## 1. Meter reading -- VALIDATED v1
 
@@ -107,13 +106,29 @@ response. This distinction is the voice-box era's first new semantic
 requirement on the engine side, and it inherits the season's
 fabrication discipline directly.
 
-## 4. Voice integration -- FUTURE PORT, interface frozen now
+## 4. Voice integration -- PORTED AND LIVE-VERIFIED (2026-12-21)
 
-`rule-intelligence-offline-voice-box` (owner iterating separately) plugs
-in at the TEXT layer only: ASR -> text -> engine session -> TTS. It
-needs no vision awareness. The voice-for-object-finding loop is exactly
-the text interface the engine already exposes; nothing in this repo
-blocks or special-cases it.
+The voice line landed in `voice/` (see voice/README.md for the full
+architecture autopsy and verification record). End-to-end chain proven
+on Pi 5: speech -> VAD-owned segmentation -> ctypes zipformer ASR ->
+T113 home_voice_rules engine -> device action + truthful state query
+("is the living room light on?" answered from remembered state).
+
+Key architectural outcome: utterance segmentation is owned by OUR VAD
+(T113-proven constants), never by sherpa endpoint detection -- which
+never fired on the real noise floor and merged consecutive commands into
+one endless stream. Wake-word accuracy is handled at the text layer by
+the engine's 19-entry misrecognition alias table, so acoustic-layer
+drift of the wake phrase is not a blocker.
+
+Open items before the voice line meets the vision line:
+
+- device actions are simulated hooks (no GPIO yet)
+- no TTS / echo cancellation
+- the wake gate ("no wake word, no execution") is a product decision
+- once perception propositions enter session memory, "is there a cup on
+  the desk?" becomes live -- the freshness semantics of section 3 stops
+  being a schema requirement and becomes the r36 entry point
 
 ## Cross-cutting: confidence gating doctrine
 
