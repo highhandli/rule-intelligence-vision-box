@@ -29,7 +29,15 @@ samples = []
 stop_flag = threading.Event()
 
 
+try:
+    import psutil as _psutil
+except ImportError:
+    _psutil = None
+
+
 def read_rss_kb():
+    if _psutil is not None:
+        return _psutil.Process().memory_info().rss // 1024
     try:
         with open("/proc/self/status") as f:
             for line in f:
@@ -41,6 +49,8 @@ def read_rss_kb():
 
 
 def read_mem_used_mb():
+    if _psutil is not None:
+        return int((_psutil.virtual_memory().total - _psutil.virtual_memory().available) / 1048576)
     try:
         with open("/proc/meminfo") as f:
             info = {}
@@ -68,7 +78,7 @@ def main():
 
     # 1. frame extraction
     from perception.video_frames import extract_frames
-    out_dir = "/tmp/vidframes"
+    out_dir = os.environ.get("VIDFRAME_DIR", "/tmp/vidframes")
     te = time.time()
     nframes = extract_frames(video, out_dir, interval_sec=INTERVAL)
     print("RESULT extract frames=%d interval_s=%g cost_s=%.1f" % (nframes, INTERVAL, time.time() - te), flush=True)
