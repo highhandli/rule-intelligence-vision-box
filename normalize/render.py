@@ -95,6 +95,23 @@ LABEL_ZH = {
     "teddy bear": "泰迪熊",
     "kite": "风筝",
     "skateboard": "滑板",
+    "desk": "书桌",
+    "table": "桌子",
+    "footwear": "鞋子",
+    "shoe": "鞋子",
+    "cabinetry": "橱柜",
+    "cabinet": "橱柜",
+    "countertop": "台面",
+    "home appliance": "家电",
+    "kitchen appliance": "厨电",
+    "tap": "水龙头",
+    "faucet": "水龙头",
+    "window": "窗户",
+    "door": "门扇",
+    "shelf": "架子",
+    "bookshelf": "书架",
+    "monitor": "显示器",
+    "screen": "屏幕",
 }
 
 

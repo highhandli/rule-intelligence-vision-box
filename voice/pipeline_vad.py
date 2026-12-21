@@ -25,7 +25,7 @@ from voice.sherpa_ctypes import SherpaStreaming
 MIC = os.environ.get("PIPE_MIC", "plughw:2,0")
 MODEL_DIR = os.environ.get("PIPE_MODEL",
                            "/home/admin/models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20")
-HOTWORDS = os.environ.get("PIPE_HOTWORDS", "/home/admin/voice-hotwords.txt")
+HOTWORDS = os.environ.get("PIPE_HOTWORDS", "/home/admin/hotwords.txt")
 OUT_PATH = os.environ.get("PIPE_OUT", "/tmp/pipe.out")
 DBG_PATH = os.environ.get("PIPE_DBG", "/tmp/pipe.dbg")
 
@@ -60,6 +60,27 @@ def main():
         logd("engine import failed: %r" % e)
     logd("engine=%s" % ("up" if engine else "none"))
 
+    # scene bridge: vision-ingested counts -> r7 session engine (optional)
+    bridge = None
+    counts_path = os.environ.get("PIPE_SCENE_COUNTS")
+    if counts_path and os.path.exists(counts_path):
+        try:
+            from ruleintel.system import RuleIntelligenceSystem
+            from scene_bridge import SceneBridge
+            sys.path.insert(0, os.path.join(here, '..'))
+            from normalize.render import render_declaration
+            r7 = RuleIntelligenceSystem()
+            bridge = SceneBridge(r7)
+            with open(counts_path, encoding="utf-8") as f:
+                counts = json.load(f)
+            props = bridge.ingest_counts(counts, render_declaration)
+            logd("scene bridge ingested %d props from %s" % (len(props), counts_path))
+            emit({"type": "scene_ingest", "propositions": props,
+                  "frame_no": bridge.frame_no})
+        except Exception as e:
+            bridge = None
+            logd("scene bridge failed: %r" % e)
+
     proc = subprocess.Popen(
         ["arecord", "-D", MIC, "-f", "S16_LE", "-c", "1", "-r", str(RATE), "-t", "raw"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -73,7 +94,7 @@ def main():
             break
         calib.append(np.frombuffer(chunk, dtype=np.int16))
     floor = float(np.sqrt(np.mean(np.concatenate(calib).astype(np.float32) ** 2)))
-    threshold = min(1500.0, max(300.0, floor * 2.5))
+    threshold = min(1500.0, max(80.0, floor * 2.5))
     logd("noise_floor=%.1f threshold=%.1f" % (floor, threshold))
     emit({"type": "calibration", "noise_floor": round(floor, 1), "threshold": round(threshold, 1)})
 
@@ -92,12 +113,40 @@ def main():
             nseg += 1
             pcm = VadSegmenter.segment_to_f32(closed)
             dur = len(pcm) / RATE
+            # AGC: zipformer goes deaf on low-level input (empirically empty
+            # decodes at peak-frame RMS ~500). Normalize peak frame to ~2500,
+            # gain capped at 8x so pure-noise segments do not amplify into
+            # hallucinations.
+            nf = len(pcm) // 1600
+            if nf > 0:
+                frames = pcm[:nf * 1600].reshape(nf, 1600)
+                peak = float(np.sqrt((frames ** 2).mean(axis=1)).max())
+                if peak > 1e-6:
+                    gain = min(8.0, max(1.0, 2500.0 / (peak * 32768.0)))
+                    if gain > 1.0:
+                        pcm = np.clip(pcm * gain, -1.0, 1.0).astype(np.float32)
+            else:
+                gain = 1.0
             t0 = time.time()
             text = rec.recognize_segment(pcm)
-            logd("seg%d dur=%.2fs asr=%.2fs text=%r" % (nseg, dur, time.time() - t0, text))
+            logd("seg%d dur=%.2fs gain=%.1f asr=%.2fs text=%r" % (nseg, dur, gain, time.time() - t0, text))
+            try:
+                (pcm * 32768.0).astype(np.int16).tofile("/tmp/seg%d.raw" % nseg)
+            except Exception:
+                pass
             if not text:
                 continue
             item = {"type": "utterance", "text": text, "dur": round(dur, 2)}
+            if bridge is not None and bridge.is_scene_query(text):
+                try:
+                    ans = bridge.answer(text)
+                    if ans:
+                        item["scene"] = ans
+                        emit(item)
+                        continue
+                except Exception as e:
+                    item["scene_error"] = repr(e)
+                    logd("scene error: %r" % e)
             if engine is not None:
                 try:
                     res = engine.process(text)
