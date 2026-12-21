@@ -72,9 +72,18 @@ def main():
             r7 = RuleIntelligenceSystem()
             bridge = SceneBridge(r7)
             with open(counts_path, encoding="utf-8") as f:
-                counts = json.load(f)
-            props = bridge.ingest_counts(counts, render_declaration)
-            logd("scene bridge ingested %d props from %s" % (len(props), counts_path))
+                payload = json.load(f)
+            if isinstance(payload, list):
+                # frame timeline: replay frame by frame (video semantics)
+                total = 0
+                for frame_counts in payload:
+                    total += len(bridge.ingest_counts(frame_counts, render_declaration))
+                logd("scene bridge replayed %d frames, %d props from %s" % (
+                    len(payload), total, counts_path))
+                props = []
+            else:
+                props = bridge.ingest_counts(payload, render_declaration)
+                logd("scene bridge ingested %d props from %s" % (len(props), counts_path))
             emit({"type": "scene_ingest", "propositions": props,
                   "frame_no": bridge.frame_no})
         except Exception as e:
