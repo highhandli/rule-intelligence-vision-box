@@ -60,10 +60,15 @@ def main():
         logd("engine import failed: %r" % e)
     logd("engine=%s" % ("up" if engine else "none"))
 
-    # scene bridge: vision-ingested counts -> r7 session engine (optional)
+    # scene bridge: vision-ingested counts -> r7 session engine.
+    # Created when a counts file is given (static replay) OR when the live
+    # camera is enabled; camera frames ingest continuously in a daemon thread.
+    import threading
     bridge = None
+    bridge_lock = threading.Lock()
+    camera_on = os.environ.get("PIPE_CAMERA", "0") == "1"
     counts_path = os.environ.get("PIPE_SCENE_COUNTS")
-    if counts_path and os.path.exists(counts_path):
+    if camera_on or (counts_path and os.path.exists(counts_path)):
         try:
             from ruleintel.system import RuleIntelligenceSystem
             from scene_bridge import SceneBridge
@@ -71,24 +76,33 @@ def main():
             from normalize.render import render_declaration
             r7 = RuleIntelligenceSystem()
             bridge = SceneBridge(r7)
-            with open(counts_path, encoding="utf-8") as f:
-                payload = json.load(f)
-            if isinstance(payload, list):
-                # frame timeline: replay frame by frame (video semantics)
-                total = 0
-                for frame_counts in payload:
-                    total += len(bridge.ingest_counts(frame_counts, render_declaration))
-                logd("scene bridge replayed %d frames, %d props from %s" % (
-                    len(payload), total, counts_path))
-                props = []
-            else:
-                props = bridge.ingest_counts(payload, render_declaration)
-                logd("scene bridge ingested %d props from %s" % (len(props), counts_path))
-            emit({"type": "scene_ingest", "propositions": props,
-                  "frame_no": bridge.frame_no})
+            if counts_path and os.path.exists(counts_path):
+                with open(counts_path, encoding="utf-8") as f:
+                    payload = json.load(f)
+                if isinstance(payload, list):
+                    # frame timeline: replay frame by frame (video semantics)
+                    total = 0
+                    for frame_counts in payload:
+                        total += len(bridge.ingest_counts(frame_counts, render_declaration))
+                    logd("scene bridge replayed %d frames, %d props from %s" % (
+                        len(payload), total, counts_path))
+                    props = []
+                else:
+                    props = bridge.ingest_counts(payload, render_declaration)
+                    logd("scene bridge ingested %d props from %s" % (len(props), counts_path))
+                emit({"type": "scene_ingest", "propositions": props,
+                      "frame_no": bridge.frame_no})
         except Exception as e:
             bridge = None
             logd("scene bridge failed: %r" % e)
+
+    if camera_on and bridge is not None:
+        try:
+            from camera_daemon import start_camera_thread
+            start_camera_thread(bridge, bridge_lock, logd)
+            logd("camera thread started")
+        except Exception as e:
+            logd("camera thread failed: %r" % e)
 
     proc = subprocess.Popen(
         ["arecord", "-D", MIC, "-f", "S16_LE", "-c", "1", "-r", str(RATE), "-t", "raw"],
@@ -129,7 +143,16 @@ def main():
             nf = len(pcm) // 1600
             if nf > 0:
                 frames = pcm[:nf * 1600].reshape(nf, 1600)
-                peak = float(np.sqrt((frames ** 2).mean(axis=1)).max())
+                frms = np.sqrt((frames ** 2).mean(axis=1))
+                peak = float(frms.max())
+                # steadiness filter: speech is bursty (peak/mean ~2.7-4),
+                # sustained room noise is flat (peak/mean ~1.26). Segments
+                # dominated by steady noise are skipped before burning ASR.
+                mean_r = float(frms.mean())
+                ratio = peak / mean_r if mean_r > 1e-6 else 0.0
+                if ratio < 1.6 and dur > 1.0:
+                    logd("seg%d dur=%.2fs SKIP steady-noise ratio=%.2f" % (nseg, dur, ratio))
+                    continue
                 if peak > 1e-6:
                     gain = min(8.0, max(1.0, 2500.0 / (peak * 32768.0)))
                     if gain > 1.0:
@@ -148,7 +171,8 @@ def main():
             item = {"type": "utterance", "text": text, "dur": round(dur, 2)}
             if bridge is not None and bridge.is_scene_query(text):
                 try:
-                    ans = bridge.answer(text)
+                    with bridge_lock:
+                        ans = bridge.answer(text)
                     if ans:
                         item["scene"] = ans
                         emit(item)
