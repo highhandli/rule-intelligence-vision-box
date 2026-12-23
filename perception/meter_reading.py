@@ -48,7 +48,7 @@ class MeterReading:
     raw_ocr: str = ""
 
 
-def parse_counter(text: str) -> tuple[float | None, dict]:
+def parse_counter(text: str, decimal_places: int = 0) -> tuple[float | None, dict]:
     """Extract a counter reading from OCR text with structural gates.
 
     Returns (value, gate_report). value is None when any gate fails.
@@ -68,20 +68,27 @@ def parse_counter(text: str) -> tuple[float | None, dict]:
         gates["parse"] = "no_digits"
         return None, gates
 
-    # primary strategy: the reading is the number closest BEFORE the unit
+    # primary strategy: the reading is the digit run closest BEFORE the unit
     # marker -- serial numbers and dial ticks are elsewhere in the strip.
-    # matches patterns like "02 4.9m3", "0024.9 m3", "249m3"
+    # CRITICAL: '.' and ':' between digits are WHEEL SEPARATORS, not decimal
+    # points -- the counter window physically divides digit wheels with dots,
+    # and OCR transcribes them. Field correction 2026-12-23: the LXSY-15E
+    # sample strip reads 000249 = integer 249 m3; the v1 "24.9" validation
+    # was a separator-misparse (validated without ground truth -- the exact
+    # fabricated-fact hazard the gates exist to block, caught by the user).
+    # Decimals exist only when calibrated per installation (decimal_places>0);
+    # fraction measurement on these meters lives on the red pointer dials.
     value = None
-    unit_match = re.search(r"(\d[\d\s]{0,6}?\d)(?:\s*[:.]\s*(\d))?\s*m[3\xb3]", lower)
+    unit_match = re.search(r"(\d[\d\s.:]{0,10}?\d)\s*m[3\xb3]", lower)
     if unit_match:
-        intpart = re.sub(r"\s", "", unit_match.group(1)).lstrip("0") or "0"
-        frac = unit_match.group(2)
-        if frac and len(intpart) <= 5:
-            value = float(f"{intpart}.{frac}")
-            gates["decimal_digit"] = frac
+        digits = re.sub(r"\D", "", unit_match.group(1))
+        run = digits.lstrip("0") or "0"
+        if decimal_places > 0 and len(run) > decimal_places:
+            value = float(f"{run[:-decimal_places]}.{run[-decimal_places:]}")
+            gates["decimal_places"] = decimal_places
         else:
-            value = float(intpart)
-        gates["integer_digits"] = len(intpart)
+            value = float(run)
+        gates["integer_digits"] = len(run)
         gates["parse"] = "ok"
         return value, gates
 
@@ -96,7 +103,7 @@ def parse_counter(text: str) -> tuple[float | None, dict]:
     return value, gates
 
 
-def read_water_meter(det, image, strip_box=None, rotations=(0, 90, 180, 270)) -> MeterReading:
+def read_water_meter(det, image, strip_box=None, rotations=(0, 90, 180, 270), decimal_places: int = 0) -> MeterReading:
     """Run the meter reading pipeline. `det` is a Florence2Detector instance.
 
     `strip_box` is the counter-window rectangle in the ORIGINAL frame

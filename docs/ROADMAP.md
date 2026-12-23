@@ -15,8 +15,12 @@ Field evidence that shaped the design (08_water.jpg, 4000x3000):
   offers no uncertainty signal: silent wrong answers, the exact fabricated
   -fact hazard the engine's zero-emission discipline exists to block.
 - Region crop + 3x upscale + OCR reads the counter correctly.
-- v1 validated result: **24.9 m3**, orientation auto-detected (270),
-  meter serial number correctly rejected by the parse gates.
+- v1 initially reported **24.9 m3** -- CORRECTED 2026-12-23 to **249 m3**
+  integer by user ground truth: digit-wheel separators were misparsed as a
+  decimal point. The v1 validation had no ground truth -- structural gates
+  block unreadable strips but cannot block wrong-but-parseable values.
+  decimal_places is now a per-installation calibration (default 0).
+  Orientation auto-detected (270); meter serial correctly rejected.
 
 Architecture:
 
