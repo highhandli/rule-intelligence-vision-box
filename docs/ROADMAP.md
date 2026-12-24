@@ -1,38 +1,65 @@
 # Vision Line Roadmap: Meter Reading, Scene OCR, Object Finding
 
-Status: meter pipeline v1 validated on the field sample (2026-12).
-Voice line (2026-12-21) PORTED and live-verified end-to-end on Pi 5 --
-see section 4.
+Status: meter pipeline v2 live-verified on Pi 5 (2026-12-24) as an
+installation-calibrated prototype. Voice line (2026-12-21) PORTED and
+live-verified end-to-end on Pi 5 -- see section 4.
 
-## 1. Meter reading -- VALIDATED v1
+## 1. Meter reading -- LIVE v2, installation-calibrated
 
-`perception/meter_reading.py` reads utility-meter digit counters.
+`perception/meter_reading.py` reads utility-meter digit counters. The original
+v1 used a fixed strip crop plus whole-line OCR; the live deployment exposed
+why that was insufficient: the camera can move, and the counter is not a row
+of independent static glyphs but a set of continuously rolling gear wheels.
 
-Field evidence that shaped the design (08_water.jpg, 4000x3000):
+Field evidence that shaped the design:
 
 - Whole-image OCR fails at EVERY rotation, always confidently wrong
   (dial tick numbers, serial fragments -- never the counter). The model
   offers no uncertainty signal: silent wrong answers, the exact fabricated
   -fact hazard the engine's zero-emission discipline exists to block.
-- Region crop + 3x upscale + OCR reads the counter correctly.
 - v1 initially reported **24.9 m3** -- CORRECTED 2026-12-23 to **249 m3**
   integer by user ground truth: digit-wheel separators were misparsed as a
-  decimal point. The v1 validation had no ground truth -- structural gates
-  block unreadable strips but cannot block wrong-but-parseable values.
-  decimal_places is now a per-installation calibration (default 0).
-  Orientation auto-detected (270); meter serial correctly rejected.
+  decimal point. Structural gates block unreadable strips but cannot block
+  wrong-but-parseable values.
+- Live v1 sometimes produced a consistently wrong `00229` because the
+  half-transition `4/5` wheel looks like a single `2` to line OCR. User
+  ground truth: significant wheels are `2`, `4/5` halfway, `9/0` halfway;
+  the reading is approximately **249.5 m3**.
+- Low-resolution whole-strip OCR cannot recover missing stroke detail. The
+  correct representation is per-wheel digit plus vertical rolling phase.
 
-Architecture:
+Current v2 architecture:
 
 ```
-strip_box (per-installation calibration, original frame)
-  -> crop -> 4-rotation sweep on the strip -> 3x upscale -> <OCR>
-  -> structural confidence gates
-       unit marker present (m3)
-       counter parse anchored at the unit marker (serial rejection)
-       digit-count structure sane
-  -> EMIT reading  |  REFUSE with per-rotation gate diagnostics
+voice query ("水表读数多少")
+  -> fresh capture NOW (5 frames, median denoise; no stale memory)
+  -> ORB reference matching + RANSAC homography
+       meter face may move with the camera; no stale fixed crop fallback
+  -> perspective-rectified counter strip
+  -> GearWheelReader / wheelnet
+       five independent wheel crops
+       digit head + rolling-phase head
+       confidence/margin gates
+  -> EMIT reading  |  REFUSE with wheel/localization diagnostics
+  -> piper TTS speaks the honest result
 ```
+
+Live verification (2026-12-24, Pi 5 @ 192.168.0.4):
+
+- ORB localization succeeded after camera-position changes (example:
+  43/54 inliers, mean reprojection error 1.308 px).
+- Two consecutive voice loops answered **249.5 m3** and spoke
+  `水表读数约为二百四十九点五立方米，实时观察。`
+- Subsequent darker frames were refused either because wheel confidence was
+  insufficient or because homography inliers were too low. That is correct
+  zero-fabrication behavior.
+- `models/wheel_net_meter.pt` is an installation-calibrated artifact
+  (sha256 `c527a9e455cc94266dd69de389f6a222161687894575a07928ee644ac6c2fc22`),
+  trained almost entirely on this meter/current reading. It is NOT a general
+  meter-reading model.
+- The fractional part is currently inferred from the main wheel phase. The
+  lower fractional pointer dials have not yet been independently read; doing
+  so is the next correctness upgrade.
 
 Key contracts:
 
@@ -41,10 +68,11 @@ Key contracts:
 - **Refusal is a first-class result.** A wrong reading committed to
   session memory is a fabricated fact; refusing is the correct behavior
   under uncertainty. `MeterReading.refused` + `refusal_reason` +
-  per-rotation gate diagnostics.
-- **Per-installation calibration is explicit v1 scope.** Meter position
-  and rotation are constant for a given installation; automatic meter
-  detection and strip localization are later work items.
+  per-wheel/localization diagnostics.
+- **Freshness is part of the query semantics.** A meter query means
+  "look again now", not "recall what the camera saw minutes ago".
+- **Per-installation calibration is explicit scope.** Automatic meter
+  detection/generalization across meter types remains future work.
 
 When readings are committed to engine session memory, consumption
 queries ("how much more than last month?") are plain change queries over

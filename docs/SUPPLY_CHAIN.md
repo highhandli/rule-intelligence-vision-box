@@ -7,6 +7,9 @@
 | 物料 | 版本 | 锚点 | 来源 |
 |---|---|---|---|
 | Florence-2-base | microsoft/Florence-2-base（HF） | 下载后登记 snapshot commit hash（见下） | huggingface / hf-mirror 镜像 |
+| wheel_net_meter.pt | installation-calibrated prototype, 2026-12-24 | sha256 `c527a9e455cc94266dd69de389f6a222161687894575a07928ee644ac6c2fc22` | 本仓库 `models/`；仅适用于当前水表安装校准，不是通用模型 |
+| zh_CN-huayan-medium | piper voice | 部署 artifact，哈希待补登 | rhasspy/piper voices |
+| en_US-lessac-medium | piper voice | 部署 artifact，官方 sha256 已在部署时校验；仓库内未存权重 | rhasspy/piper voices / hf-mirror |
 
 下载完成后在此登记：
 ```
@@ -35,6 +38,8 @@ einops==0.8.2
 pillow==13.0.0
 opencv-python-headless==5.1.0.95
 huggingface_hub==0.36.2
+rapidocr==（2026-12-24 新增，锁定待补）
+onnxruntime==（2026-12-24 新增，锁定待补）
 ```
 
 Pi 部署锁定时补登 aarch64 侧的 `pip freeze` 全量输出 + 各 wheel sha256。

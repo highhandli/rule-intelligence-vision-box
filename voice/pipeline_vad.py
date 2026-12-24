@@ -60,6 +60,16 @@ def main():
         logd("engine import failed: %r" % e)
     logd("engine=%s" % ("up" if engine else "none"))
 
+    speaker = None
+    if os.environ.get("PIPE_TTS", "1") == "1":
+        try:
+            from voice.tts_piper import PiperSpeaker
+            speaker = PiperSpeaker.from_env()
+            logd("tts=%s" % speaker.status())
+        except Exception as e:
+            speaker = None
+            logd("tts init failed: %r" % e)
+
     # scene bridge: vision-ingested counts -> r7 session engine.
     # Created when a counts file is given (static replay) OR when the live
     # camera is enabled; camera frames ingest continuously in a daemon thread.
@@ -96,11 +106,20 @@ def main():
             bridge = None
             logd("scene bridge failed: %r" % e)
 
+    meter_channel = None
+    if camera_on and bridge is not None and os.environ.get("PIPE_METER", "1") == "1":
+        try:
+            from voice.meter_query import MeterRequestChannel
+            meter_channel = MeterRequestChannel()
+        except Exception as e:
+            meter_channel = None
+            logd("meter channel failed: %r" % e)
+
     if camera_on and bridge is not None:
         try:
             from camera_daemon import start_camera_thread
-            start_camera_thread(bridge, bridge_lock, logd)
-            logd("camera thread started")
+            start_camera_thread(bridge, bridge_lock, logd, meter_channel=meter_channel)
+            logd("camera thread started meter=%s" % ("on" if meter_channel else "off"))
         except Exception as e:
             logd("camera thread failed: %r" % e)
 
@@ -124,11 +143,17 @@ def main():
     seg = VadSegmenter(energy_threshold=threshold)
     frame_bytes = FRAME_SAMPLES * 2
     nseg = 0
+    suppress_frames = 0
     while True:
         raw = proc.stdout.read(frame_bytes)
         if len(raw) < frame_bytes:
             logd("capture EOF/short (%d)" % len(raw))
             time.sleep(0.05)
+            continue
+        if suppress_frames > 0:
+            suppress_frames -= 1
+            if suppress_frames == 0:
+                logd("tts echo suppression window complete")
             continue
         frame = np.frombuffer(raw, dtype=np.int16)
         closed = seg.feed(frame)
@@ -169,6 +194,35 @@ def main():
             if not text:
                 continue
             item = {"type": "utterance", "text": text, "dur": round(dur, 2)}
+            try:
+                from voice.meter_query import is_meter_query, format_meter_response
+                meter_query = is_meter_query(text)
+            except Exception as e:
+                meter_query = False
+                logd("meter query matcher error: %r" % e)
+            if meter_query:
+                logd("seg%d meter query" % nseg)
+                if meter_channel is None:
+                    result = {
+                        "type": "meter_reading",
+                        "status": "unavailable",
+                        "refused": True,
+                        "refusal_reason": "camera meter channel is not running",
+                    }
+                else:
+                    timeout = float(os.environ.get("PIPE_METER_TIMEOUT", "60"))
+                    result = meter_channel.request(timeout=timeout)
+                response_text = format_meter_response(result)
+                item["meter"] = result
+                item["response_text"] = response_text
+                if speaker is not None:
+                    item["tts"] = speaker.speak(response_text)
+                    if item["tts"].get("spoken"):
+                        suppress_s = float(item["tts"].get("elapsed_s") or 0.0) + 0.8
+                        suppress_frames = int((RATE / FRAME_SAMPLES) * suppress_s)
+                        logd("tts echo suppression frames=%d seconds=%.1f" % (suppress_frames, suppress_s))
+                emit(item)
+                continue
             if bridge is not None and bridge.is_scene_query(text):
                 try:
                     with bridge_lock:

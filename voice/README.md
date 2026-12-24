@@ -89,12 +89,31 @@ USB 麦语音峰值 RMS ~500，zipformer 训练分布期望几千——低电平
 VAD 门限下限 300→80。教训入账：**"识别为空"也是一种需要控制变量
 隔离的病灶，不能默认归因于发音或模型**。
 
+## 水表语音闭环与 piper TTS（2026-12-24）
+
+`pipeline_vad.py` 现在有一个独立的表计查询路由：
+"水表读数多少"类文本不进入普通场景记忆查询，而是通过
+`MeterRequestChannel` 要求 camera daemon **当场重新拍摄**。返回文本由
+piper 播报；播报期间设置短暂的 echo suppression 窗口，避免系统把自己的
+答案再次当语音输入。
+
+TTS 适配器为 `voice/tts_piper.py`：piper 合成 → `aplay` 输出。已部署
+`zh_CN-huayan-medium` 与 `en_US-lessac-medium`，`PIPE_TTS_LANG=auto`
+时纯英文走英文 voice，中文或中文夹少量字母（CPU、选项 E）默认走中文
+voice。音频设备在部署脚本中应按 USB VID:PID 解析，不能依赖
+`CARD=Device_1` 这类会随枚举漂移的名字。
+
+实战结果：连续两次回答 **249.5 m³** 并成功播报；后续低光照帧诚实拒答
+"看不清/无法确认"。拒答是零伪造纪律的一部分，不是语音链路失败。
+
 ## 开口项
 
 - 唤醒词在声学层整段丢失时，裸命令也会执行——门禁语义（"没说小律不许动"）
   是否需要，待产品决策
 - 设备 action 目前是模拟 hook（state_verification.hook_mode=simulated），
   接 GPIO/继电器才算真开灯
-- 回声消除/TTS 未接入
+- echo suppression 目前是时间窗，不是真正的声学回声消除；远场噪声下仍可能
+  截获播报尾音
+- 水表下方小数指针盘尚未独立读取，当前小数位来自主字轮相位估计
 - 观察命题进会话后，"桌面上有没有杯子"的 freshness 语义——r36 候选议题，
   见 docs/ROADMAP.md 第 3 节

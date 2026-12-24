@@ -8,3 +8,5 @@ einops
 pillow
 opencv-python-headless
 huggingface_hub
+rapidocr
+onnxruntime
