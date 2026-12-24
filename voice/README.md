@@ -106,6 +106,11 @@ voice。音频设备在部署脚本中应按 USB VID:PID 解析，不能依赖
 实战结果：连续两次回答 **249.5 m³** 并成功播报；后续低光照帧诚实拒答
 "看不清/无法确认"。拒答是零伪造纪律的一部分，不是语音链路失败。
 
+当前安装校准版启动脚本：`voice/scripts/start_live_meter.sh`。脚本按 USB
+VID:PID 解析麦克风/喇叭、按 `/dev/v4l/by-id/...` 解析摄像头，并启用
+ORB 定位 + wheelnet + 5 帧中值采集。`meter_face_ref.png` 是现场安装
+artifact，不随仓库 redistribution。
+
 ## 开口项
 
 - 唤醒词在声学层整段丢失时，裸命令也会执行——门禁语义（"没说小律不许动"）
